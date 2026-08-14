@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+    // Apply the stored/system theme before first paint to avoid a flash.
+    (function () {
+      var stored = localStorage.getItem('theme');
+      var dark = stored ? stored === 'dark' : !window.matchMedia('(prefers-color-scheme: light)').matches;
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — Meeting Note Taker</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body class="bg-surface-base text-text-primary min-h-screen font-sans">
+
+<div id="toast-container" class="fixed bottom-4 right-4 flex flex-col gap-2 z-50"></div>
+
+<nav class="sticky top-0 z-40 bg-surface-raised border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between">
+  <span class="text-lg font-semibold tracking-tight">🎙<span class="hidden sm:inline"> MeetingNotes</span></span>
+  <div class="flex items-center gap-2 sm:gap-4">
+    <div class="flex gap-3 sm:gap-6 text-sm text-text-muted">
+      <a href="/" class="hover:text-text-primary transition">Dashboard</a>
+      <a href="/history" class="hover:text-text-primary transition">History</a>
+      <a href="/settings" class="text-text-primary font-medium">Settings</a>
+    </div>
+    <button id="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme"
+      class="text-text-muted hover:text-text-primary transition p-2 rounded-lg hover:bg-surface-border/60">
+      <svg id="theme-icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+      </svg>
+      <svg id="theme-icon-moon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+      </svg>
+    </button>
+  </div>
+</nav>
+
+<main class="max-w-2xl mx-auto px-6 py-8">
+  <h1 class="text-2xl font-bold mb-6">Settings</h1>
+
+  <!-- Tabs -->
+  <div class="flex gap-6 border-b border-surface-border mb-8">
+    <button class="tab-btn text-sm px-1 pb-3 -mb-px border-b-2 border-brand-500 text-text-primary font-medium" data-tab="llm">LLM Config</button>
+    <button class="tab-btn text-sm px-1 pb-3 -mb-px border-b-2 border-transparent text-text-muted" data-tab="stt">STT Config</button>
+    <button class="tab-btn text-sm px-1 pb-3 -mb-px border-b-2 border-transparent text-text-muted" data-tab="audio">Audio Devices</button>
+  </div>
+
+  <!-- LLM Tab -->
+  <section id="tab-llm" class="tab-panel flex flex-col gap-5">
+    <div>
+      <label class="text-sm text-text-muted mb-2 block">Provider</label>
+      <div class="flex flex-col gap-2">
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="radio" name="llm-provider" value="claude-cli" class="accent-brand-500" />
+          <span class="text-sm">Claude CLI <span class="text-text-muted">(piggyback your subscription)</span></span>
+        </label>
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="radio" name="llm-provider" value="ollama" class="accent-brand-500" checked />
+          <span class="text-sm">Ollama <span class="text-text-muted">(local)</span></span>
+        </label>
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="radio" name="llm-provider" value="cloud" class="accent-brand-500" />
+          <span class="text-sm">Cloud Provider</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Claude CLI fields -->
+    <div id="llm-claude-fields" class="hidden flex flex-col gap-3">
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">Claude binary path</label>
+        <input id="claude-binary" type="text" value="claude" placeholder="claude"
+          class="w-full bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500" />
+        <p class="text-xs text-text-muted mt-1">Must be on your PATH or provide the full path</p>
+      </div>
+    </div>
+
+    <!-- Ollama fields -->
+    <div id="llm-ollama-fields" class="flex flex-col gap-3">
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">Base URL</label>
+        <input id="ollama-url" type="text" value="http://localhost:11434"
+          class="w-full bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500" />
+      </div>
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">Model</label>
+        <div class="flex gap-2">
+          <select id="ollama-model"
+            class="flex-1 bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500">
+            <option>Loading…</option>
+          </select>
+          <button id="btn-refresh-ollama"
+            class="text-sm bg-surface-raised hover:bg-surface-border border border-surface-border text-text-primary px-3 py-2 rounded-lg transition">
+            Refresh
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cloud fields -->
+    <div id="llm-cloud-fields" class="hidden flex flex-col gap-3">
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">Provider</label>
+        <select id="cloud-provider"
+          class="w-full bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500">
+          <option value="openai">OpenAI</option>
+          <option value="anthropic">Anthropic</option>
+          <option value="google">Google</option>
+          <option value="azure">Azure</option>
+          <option value="mistral">Mistral</option>
+          <option value="groq">Groq</option>
+          <option value="together">Together AI</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">API Key</label>
+        <input id="cloud-api-key" type="password" placeholder="sk-…"
+          class="w-full bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500" />
+      </div>
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">Model</label>
+        <input id="cloud-model" type="text" placeholder="gpt-4o"
+          class="w-full bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500" />
+      </div>
+    </div>
+
+    <!-- Prompt template -->
+    <div>
+      <label class="text-sm text-text-muted mb-1 block">Prompt Template</label>
+      <textarea id="llm-prompt" rows="5"
+        class="w-full bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary font-mono resize-none focus:outline-none focus:border-brand-500">Summarize the following meeting transcript.
+List key decisions and action items.
+
+{transcript}</textarea>
+      <p class="text-xs text-text-muted mt-1">Use <code>{transcript}</code> as placeholder for the full transcript.</p>
+    </div>
+
+    <button id="btn-save-llm"
+      class="bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium px-5 py-2 rounded-lg transition self-start">
+      Save LLM Config
+    </button>
+  </section>
+
+  <!-- STT Tab -->
+  <section id="tab-stt" class="tab-panel hidden flex flex-col gap-5">
+    <div>
+      <label class="text-sm text-text-muted mb-2 block">Provider</label>
+      <div class="flex flex-col gap-2">
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="radio" name="stt-provider" value="whisper-local" checked class="accent-brand-500" />
+          <span class="text-sm">Local Whisper <span class="text-text-muted">(recommended, no API cost)</span></span>
+        </label>
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="radio" name="stt-provider" value="deepgram" class="accent-brand-500" />
+          <span class="text-sm">Deepgram</span>
+        </label>
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input type="radio" name="stt-provider" value="assemblyai" class="accent-brand-500" />
+          <span class="text-sm">AssemblyAI</span>
+        </label>
+      </div>
+    </div>
+
+    <div id="stt-whisper-fields" class="flex flex-col gap-3">
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">Whisper Model Size</label>
+        <select id="whisper-model"
+          class="w-full bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500">
+          <option value="tiny">tiny (fastest, least accurate)</option>
+          <option value="base" selected>base (recommended)</option>
+          <option value="small">small</option>
+          <option value="medium">medium</option>
+          <option value="large">large (slowest, most accurate)</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="stt-cloud-fields" class="hidden flex flex-col gap-3">
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">API Key</label>
+        <input id="stt-api-key" type="password" placeholder="Your API key"
+          class="w-full bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500" />
+      </div>
+    </div>
+
+    <button id="btn-save-stt"
+      class="bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium px-5 py-2 rounded-lg transition self-start">
+      Save STT Config
+    </button>
+  </section>
+
+  <!-- Audio Tab -->
+  <section id="tab-audio" class="tab-panel hidden flex flex-col gap-5">
+    <p class="text-sm text-text-muted">Devices are auto-detected on first run. Override here if needed.</p>
+    <div>
+      <label class="text-sm text-text-muted mb-1 block">Microphone (local voice)</label>
+      <select id="mic-device"
+        class="w-full bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500">
+        <option value="">Auto-detect</option>
+      </select>
+    </div>
+    <div>
+      <label class="text-sm text-text-muted mb-1 block">System Loopback (remote voices)</label>
+      <select id="loopback-device"
+        class="w-full bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500">
+        <option value="">Auto-detect</option>
+      </select>
+    </div>
+    <div>
+      <label class="text-sm text-text-muted mb-1 block">Mic Gain <span class="text-text-muted">(software amplification — increase if mic is very quiet)</span></label>
+      <div class="flex items-center gap-3">
+        <input id="mic-gain" type="number" min="0.5" max="20" step="0.5" value="3.0"
+          class="w-28 bg-surface-raised border border-surface-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-brand-500" />
+        <span class="text-xs text-text-muted">× (1.0 = no change, 3.0 = 3× louder)</span>
+      </div>
+    </div>
+    <div class="flex gap-3">
+      <button id="btn-refresh-devices"
+        class="text-sm bg-surface-raised hover:bg-surface-border border border-surface-border text-text-primary px-4 py-2 rounded-lg transition">
+        Refresh Devices
+      </button>
+      <button id="btn-save-audio"
+        class="bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium px-5 py-2 rounded-lg transition">
+        Save Audio Config
+      </button>
+    </div>
+    <p class="text-xs text-text-muted">Changes take effect on the next meeting start (no restart required).</p>
+  </section>
+</main>
+
+<script src="/static/js/utils.js"></script>
+<script>
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('border-brand-500', 'text-text-primary', 'font-medium');
+        b.classList.add('border-transparent', 'text-text-muted');
+      });
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      btn.classList.add('border-brand-500', 'text-text-primary', 'font-medium');
+      btn.classList.remove('border-transparent', 'text-text-muted');
+      document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      if (btn.dataset.tab === 'audio') loadAudioDevices();
+    };
+  });
+
+  // LLM provider radio toggle
+  document.querySelectorAll('[name="llm-provider"]').forEach(r => {
+    r.onchange = () => {
+      document.getElementById('llm-claude-fields').classList.add('hidden');
+      document.getElementById('llm-ollama-fields').classList.add('hidden');
+      document.getElementById('llm-cloud-fields').classList.add('hidden');
+      if (r.value === 'claude-cli') document.getElementById('llm-claude-fields').classList.remove('hidden');
+      if (r.value === 'ollama') document.getElementById('llm-ollama-fields').classList.remove('hidden');
+      if (r.value === 'cloud') document.getElementById('llm-cloud-fields').classList.remove('hidden');
+    };
+  });
+
+  // STT provider radio toggle
+  document.querySelectorAll('[name="stt-provider"]').forEach(r => {
+    r.onchange = () => {
+      document.getElementById('stt-whisper-fields').classList.add('hidden');
+      document.getElementById('stt-cloud-fields').classList.add('hidden');
+      if (r.value === 'whisper-local') document.getElementById('stt-whisper-fields').classList.remove('hidden');
+      else document.getElementById('stt-cloud-fields').classList.remove('hidden');
+    };
+  });
+
+  async function loadLLMConfig() {
+    const cfg = await apiFetch('/settings/llm').catch(() => null);
+    if (!cfg) return;
+    document.querySelector(`[name="llm-provider"][value="${cfg.provider_type}"]`)?.click();
+    document.getElementById('llm-prompt').value = cfg.prompt_template;
+    try {
+      const c = JSON.parse(cfg.config_json);
+      if (cfg.provider_type === 'claude-cli') document.getElementById('claude-binary').value = c.binary_path || 'claude';
+      if (cfg.provider_type === 'ollama') {
+        document.getElementById('ollama-url').value = c.base_url || 'http://localhost:11434';
+        await loadOllamaModels();
+        document.getElementById('ollama-model').value = c.model || '';
+      }
+      if (cfg.provider_type === 'cloud') {
+        document.getElementById('cloud-provider').value = c.provider || 'openai';
+        document.getElementById('cloud-api-key').value = c.api_key || '';
+        document.getElementById('cloud-model').value = c.model || '';
+      }
+    } catch (_) {}
+  }
+
+  async function loadOllamaModels() {
+    const select = document.getElementById('ollama-model');
+    try {
+      const data = await apiFetch('/settings/ollama/models');
+      select.innerHTML = data.models.map(m => `<option value="${m}">${m}</option>`).join('');
+    } catch (_) {
+      select.innerHTML = '<option value="">Could not reach Ollama — check the base URL and that it is running</option>';
+    }
+  }
+
+  document.getElementById('btn-refresh-ollama').onclick = loadOllamaModels;
+
+  document.getElementById('btn-save-llm').onclick = async () => {
+    const btn = document.getElementById('btn-save-llm');
+    const provider = document.querySelector('[name="llm-provider"]:checked')?.value;
+    let config_json = '{}';
+    if (provider === 'claude-cli') {
+      config_json = JSON.stringify({ binary_path: document.getElementById('claude-binary').value || 'claude', extra_args: [] });
+    } else if (provider === 'ollama') {
+      config_json = JSON.stringify({ base_url: document.getElementById('ollama-url').value, model: document.getElementById('ollama-model').value });
+    } else if (provider === 'cloud') {
+      config_json = JSON.stringify({ provider: document.getElementById('cloud-provider').value, api_key: document.getElementById('cloud-api-key').value, model: document.getElementById('cloud-model').value, base_url: null });
+    }
+    setButtonBusy(btn, 'Saving…');
+    try {
+      await apiFetch('/settings/llm', { method: 'PUT', body: JSON.stringify({ provider_type: provider, config_json, prompt_template: document.getElementById('llm-prompt').value }) });
+      showToast('LLM config saved', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
+    finally { clearButtonBusy(btn); }
+  };
+
+  async function loadSTTConfig() {
+    const cfg = await apiFetch('/settings/stt').catch(() => null);
+    if (!cfg) return;
+    document.querySelector(`[name="stt-provider"][value="${cfg.provider_type}"]`)?.click();
+    try {
+      const c = JSON.parse(cfg.config_json);
+      if (cfg.provider_type === 'whisper-local') document.getElementById('whisper-model').value = c.model_size || 'base';
+      else document.getElementById('stt-api-key').value = c.api_key || '';
+    } catch (_) {}
+  }
+
+  document.getElementById('btn-save-stt').onclick = async () => {
+    const btn = document.getElementById('btn-save-stt');
+    const provider = document.querySelector('[name="stt-provider"]:checked')?.value;
+    let config_json = '{}';
+    if (provider === 'whisper-local') config_json = JSON.stringify({ model_size: document.getElementById('whisper-model').value });
+    else config_json = JSON.stringify({ api_key: document.getElementById('stt-api-key').value });
+    setButtonBusy(btn, 'Saving…');
+    try {
+      await apiFetch('/settings/stt', { method: 'PUT', body: JSON.stringify({ provider_type: provider, config_json }) });
+      showToast('STT config saved', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
+    finally { clearButtonBusy(btn); }
+  };
+
+  async function loadAudioDevices() {
+    const [devices, cfg] = await Promise.all([
+      apiFetch('/settings/audio-devices').catch(() => []),
+      apiFetch('/settings/audio-config').catch(() => null),
+    ]);
+    const micSelect = document.getElementById('mic-device');
+    const loopbackSelect = document.getElementById('loopback-device');
+    micSelect.innerHTML = '<option value="">Auto-detect</option>';
+    loopbackSelect.innerHTML = '<option value="">Auto-detect</option>';
+    devices.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d.index;
+      opt.textContent = `[${d.index}] ${d.name}`;
+      if (d.is_loopback) loopbackSelect.appendChild(opt.cloneNode(true));
+      else micSelect.appendChild(opt);
+    });
+    if (cfg) {
+      micSelect.value = cfg.mic_device_index ?? '';
+      loopbackSelect.value = cfg.loopback_device_index ?? '';
+      document.getElementById('mic-gain').value = cfg.mic_gain ?? 3.0;
+    }
+  }
+
+  document.getElementById('btn-refresh-devices').onclick = loadAudioDevices;
+
+  document.getElementById('btn-save-audio').onclick = async () => {
+    const btn = document.getElementById('btn-save-audio');
+    const micVal = document.getElementById('mic-device').value;
+    const loopbackVal = document.getElementById('loopback-device').value;
+    const gain = parseFloat(document.getElementById('mic-gain').value) || 3.0;
+    setButtonBusy(btn, 'Saving…');
+    try {
+      await apiFetch('/settings/audio-config', {
+        method: 'PUT',
+        body: JSON.stringify({
+          mic_device_index: micVal === '' ? null : parseInt(micVal),
+          loopback_device_index: loopbackVal === '' ? null : parseInt(loopbackVal),
+          mic_gain: gain,
+        }),
+      });
+      showToast('Audio config saved', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
+    finally { clearButtonBusy(btn); }
+  };
+
+  loadLLMConfig();
+  loadSTTConfig();
+</script>
+</body>
+</html>

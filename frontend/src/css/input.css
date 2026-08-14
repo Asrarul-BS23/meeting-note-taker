@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* light theme (default) */
+    --color-surface-base: 247 248 250;
+    --color-surface-raised: 255 255 255;
+    --color-surface-border: 226 229 235;
+    --color-text-primary: 20 22 28;
+    --color-text-muted: 107 114 128;
+  }
+
+  .dark {
+    --color-surface-base: 11 14 20;
+    --color-surface-raised: 19 23 34;
+    --color-surface-border: 35 40 56;
+    --color-text-primary: 231 233 238;
+    --color-text-muted: 138 144 163;
+  }
+
+  :focus-visible {
+    outline: 2px solid theme('colors.brand.500');
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

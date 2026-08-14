@@ -1,0 +1,50 @@
+# Environment
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Type checking / linting
+.mypy_cache/
+.ruff_cache/
+
+# Model weights & audio
+*.pt
+*.pth
+*.bin
+hf_cache/
+*.wav
+*.mp3
+*.mp4
+*.m4a
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# Alembic
+alembic/versions/*.pyc
+
+# Logs
+backend/logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+node_modules/
+public/
+
+.claude/*
+CLAUDE.md

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+    // Apply the stored/system theme before first paint to avoid a flash.
+    (function () {
+      var stored = localStorage.getItem('theme');
+      var dark = stored ? stored === 'dark' : !window.matchMedia('(prefers-color-scheme: light)').matches;
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meeting Note Taker</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body class="bg-surface-base text-text-primary min-h-screen font-sans">
+
+<!-- Toast container -->
+<div id="toast-container" class="fixed bottom-4 right-4 flex flex-col gap-2 z-50"></div>
+
+<!-- Nav -->
+<nav class="sticky top-0 z-40 bg-surface-raised border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between">
+  <span class="text-lg font-semibold tracking-tight">🎙<span class="hidden sm:inline"> MeetingNotes</span></span>
+  <div class="flex items-center gap-2 sm:gap-4">
+    <div class="flex gap-3 sm:gap-6 text-sm text-text-muted">
+      <a href="/" class="text-text-primary font-medium">Dashboard</a>
+      <a href="/history" class="hover:text-text-primary transition">History</a>
+      <a href="/settings" class="hover:text-text-primary transition">Settings</a>
+    </div>
+    <button id="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme"
+      class="text-text-muted hover:text-text-primary transition p-2 rounded-lg hover:bg-surface-border/60">
+      <svg id="theme-icon-sun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+      </svg>
+      <svg id="theme-icon-moon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+      </svg>
+    </button>
+  </div>
+</nav>
+
+<main class="max-w-4xl mx-auto px-6 py-8">
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold">Meetings</h1>
+    <button id="btn-new-meeting"
+      class="bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+      + New Meeting
+    </button>
+  </div>
+
+  <!-- Skeleton loader shown while the initial fetch is in flight -->
+  <div id="skeleton-list" class="flex flex-col gap-3">
+    <div class="bg-surface-raised border border-surface-border rounded-xl px-5 py-4 h-[68px] animate-pulse"></div>
+    <div class="bg-surface-raised border border-surface-border rounded-xl px-5 py-4 h-[68px] animate-pulse"></div>
+    <div class="bg-surface-raised border border-surface-border rounded-xl px-5 py-4 h-[68px] animate-pulse"></div>
+  </div>
+
+  <div id="meeting-list" class="hidden flex-col gap-3"></div>
+
+  <div id="empty-state" class="hidden flex-col items-center text-center gap-3 mt-16">
+    <svg class="w-10 h-10 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+    </svg>
+    <p class="text-text-muted text-sm">No meetings scheduled yet — create one to start transcribing.</p>
+  </div>
+</main>
+
+<!-- New Meeting Modal -->
+<div id="modal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-40">
+  <div id="modal-panel" class="bg-surface-raised border border-surface-border rounded-xl shadow-sm p-6 w-full max-w-md max-h-[90vh] overflow-y-auto animate-modal-in">
+    <h2 class="text-lg font-semibold mb-4">New Meeting</h2>
+    <form id="form-new-meeting" class="flex flex-col gap-4">
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">Name</label>
+        <input id="f-name" type="text" required placeholder="Daily Standup"
+          class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500" />
+      </div>
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">Scheduled Time</label>
+        <input id="f-time" type="time" required value="09:30"
+          class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500" />
+      </div>
+      <div>
+        <label class="text-sm text-text-muted mb-1 block">Recurrence</label>
+        <select id="f-recurrence"
+          class="w-full bg-surface-base border border-surface-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-500">
+          <option value="none">None (one-off)</option>
+          <option value="daily">Daily</option>
+          <option value="weekly" selected>Weekly</option>
+          <option value="biweekly">Biweekly</option>
+          <option value="monthly">Monthly</option>
+        </select>
+      </div>
+      <div id="days-row" class="flex flex-wrap gap-2">
+        <span class="text-sm text-text-muted w-full">Days</span>
+        <label id="days-label" class="text-sm text-text-muted w-full block">Days (select)</label>
+        <div class="flex gap-2 flex-wrap" id="day-buttons">
+          <!-- injected by JS -->
+        </div>
+      </div>
+      <div class="flex justify-end gap-3 mt-2">
+        <button type="button" id="btn-cancel"
+          class="text-sm text-text-muted hover:text-text-primary px-4 py-2 rounded-lg transition">Cancel</button>
+        <button type="submit" id="btn-save-meeting"
+          class="bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/static/js/utils.js"></script>
+<script>
+  const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const selectedDays = new Set(['Mon','Tue','Wed','Thu','Fri']);
+
+  // Build day toggles
+  const dayContainer = document.getElementById('day-buttons');
+  DAYS.forEach(d => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = d;
+    btn.dataset.day = d;
+    btn.className = `text-xs px-3 py-1 rounded-full border transition ${selectedDays.has(d) ? 'bg-brand-500 border-brand-500 text-white' : 'border-surface-border text-text-muted hover:border-text-muted'}`;
+    btn.onclick = () => {
+      if (selectedDays.has(d)) { selectedDays.delete(d); btn.className = 'text-xs px-3 py-1 rounded-full border border-surface-border text-text-muted hover:border-text-muted transition'; }
+      else { selectedDays.add(d); btn.className = 'text-xs px-3 py-1 rounded-full border border-brand-500 bg-brand-500 text-white transition'; }
+    };
+    dayContainer.appendChild(btn);
+  });
+
+  document.getElementById('f-recurrence').addEventListener('change', e => {
+    document.getElementById('days-row').style.display = e.target.value === 'weekly' || e.target.value === 'biweekly' ? '' : 'none';
+  });
+  document.getElementById('days-row').style.display = 'flex';
+
+  // Modal
+  function openModal() {
+    document.getElementById('modal').classList.remove('hidden');
+    document.getElementById('modal-panel').classList.remove('animate-modal-in');
+    void document.getElementById('modal-panel').offsetWidth; // restart animation
+    document.getElementById('modal-panel').classList.add('animate-modal-in');
+  }
+  function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+
+  document.getElementById('btn-new-meeting').onclick = openModal;
+  document.getElementById('btn-cancel').onclick = closeModal;
+
+  document.getElementById('form-new-meeting').onsubmit = async (e) => {
+    e.preventDefault();
+    const saveBtn = document.getElementById('btn-save-meeting');
+    const recurrence = document.getElementById('f-recurrence').value;
+    const body = {
+      name: document.getElementById('f-name').value,
+      scheduled_time: document.getElementById('f-time').value + ':00',
+      recurrence_type: recurrence,
+      recurrence_days: (recurrence === 'weekly' || recurrence === 'biweekly')
+        ? [...selectedDays].map(d => DAYS.indexOf(d) + 1).join(',')
+        : null,
+    };
+    setButtonBusy(saveBtn, 'Saving…');
+    try {
+      await apiFetch('/meetings/', { method: 'POST', body: JSON.stringify(body) });
+      closeModal();
+      loadMeetings();
+      showToast('Meeting created', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      clearButtonBusy(saveBtn);
+    }
+  };
+
+  async function loadMeetings() {
+    const [meetings, todayInstances] = await Promise.all([
+      apiFetch('/meetings/'),
+      apiFetch('/meetings/instances/today').catch(() => []),
+    ]);
+
+    const todayMap = {};
+    (todayInstances || []).forEach(i => { todayMap[i.meeting_id] = i; });
+
+    const skeleton = document.getElementById('skeleton-list');
+    const list = document.getElementById('meeting-list');
+    const empty = document.getElementById('empty-state');
+    skeleton.classList.add('hidden');
+    list.innerHTML = '';
+
+    if (!meetings.length) {
+      empty.classList.remove('hidden');
+      empty.classList.add('flex');
+      list.classList.add('hidden');
+      return;
+    }
+    empty.classList.add('hidden');
+    list.classList.remove('hidden');
+    list.classList.add('flex');
+
+    meetings.forEach(m => {
+      const instance = todayMap[m.id];
+      const isToday = !!instance;
+      const isLive = instance?.status === 'live';
+
+      const card = document.createElement('div');
+      card.className = `bg-surface-raised border ${isToday ? 'border-success-500' : 'border-surface-border'} rounded-xl shadow-sm px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 transition hover:shadow-md hover:border-text-muted`;
+
+      const left = document.createElement('div');
+      left.innerHTML = `
+        <div class="flex items-center gap-2 mb-1">
+          ${isToday ? '<span class="w-2 h-2 rounded-full bg-success-500 inline-block"></span>' : ''}
+          <span class="font-medium">${m.name}</span>
+          <span class="text-xs text-text-muted bg-surface-base px-2 py-0.5 rounded-full">${m.recurrence_type}</span>
+          ${isLive ? '<span class="flex items-center gap-1 text-xs text-danger-500 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-danger-500 animate-rec-pulse inline-block"></span>LIVE</span>' : ''}
+        </div>
+        <div class="text-sm text-text-muted">${m.scheduled_time.slice(0,5)} ${m.recurrence_days ? '· ' + m.recurrence_days : ''}</div>
+      `;
+
+      const right = document.createElement('div');
+      right.className = 'flex items-center gap-2 w-full sm:w-auto';
+      if (isLive && instance) {
+        const btn = document.createElement('button');
+        btn.className = 'flex-1 sm:flex-none bg-surface-border hover:bg-text-muted/30 text-white text-sm px-4 py-2 rounded-lg transition';
+        btn.textContent = 'Join Session';
+        btn.onclick = () => location.href = `/meeting/${instance.id}`;
+        right.appendChild(btn);
+      } else if (instance?.status === 'completed') {
+        const btn = document.createElement('button');
+        btn.className = 'flex-1 sm:flex-none bg-surface-border hover:bg-text-muted/30 text-white text-sm px-4 py-2 rounded-lg transition';
+        btn.textContent = 'View Notes';
+        btn.onclick = () => location.href = `/meeting/${instance.id}`;
+        right.appendChild(btn);
+        const startBtn = document.createElement('button');
+        startBtn.className = 'flex-1 sm:flex-none bg-success-500 hover:bg-success-500/80 text-white text-sm font-medium px-4 py-2 rounded-lg transition';
+        startBtn.textContent = 'New Session';
+        startBtn.onclick = () => startMeeting(m.id, startBtn);
+        right.appendChild(startBtn);
+      } else {
+        const btn = document.createElement('button');
+        btn.className = 'flex-1 sm:flex-none bg-success-500 hover:bg-success-500/80 text-white text-sm font-medium px-4 py-2 rounded-lg transition';
+        btn.textContent = 'Start Meeting';
+        btn.onclick = () => startMeeting(m.id, btn);
+        right.appendChild(btn);
+      }
+
+      card.appendChild(left);
+      card.appendChild(right);
+      list.appendChild(card);
+    });
+  }
+
+  async function startMeeting(meetingId, btn) {
+    setButtonBusy(btn, 'Starting…');
+    try {
+      const instance = await apiFetch(`/sessions/${meetingId}/start`, { method: 'POST' });
+      location.href = `/meeting/${instance.id}`;
+    } catch (err) {
+      showToast(err.message, 'error');
+      clearButtonBusy(btn);
+    }
+  }
+
+  loadMeetings();
+</script>
+</body>
+</html>

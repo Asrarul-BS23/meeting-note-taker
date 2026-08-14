@@ -1,0 +1,22 @@
+{
+  "name": "meeting-note-taker-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n css,html,js,assets -c blue,green,yellow,magenta \"npm run css:watch\" \"npm run html:watch\" \"npm run js:watch\" \"npm run assets:watch\"",
+    "build": "npm run css:build && npm run html:copy && npm run js:copy && npm run assets:copy",
+    "css:watch": "tailwindcss -i ./src/css/input.css -o ./public/css/app.css --watch",
+    "css:build": "tailwindcss -i ./src/css/input.css -o ./public/css/app.css --minify",
+    "html:watch": "cpx \"src/pages/*.html\" public --watch",
+    "html:copy": "cpx \"src/pages/*.html\" public",
+    "js:watch": "cpx \"src/js/**/*.js\" public/js --watch",
+    "js:copy": "cpx \"src/js/**/*.js\" public/js",
+    "assets:watch": "cpx \"src/favicon.svg\" public --watch",
+    "assets:copy": "cpx \"src/favicon.svg\" public"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.0",
+    "cpx2": "^7.0.0",
+    "tailwindcss": "^3.4.0"
+  }
+}
